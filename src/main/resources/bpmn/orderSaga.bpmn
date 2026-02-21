@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  targetNamespace="http://example.com/orderSaga">
+
+  <!-- Error Definition -->
+  <bpmn:error id="InventoryError" errorCode="InventoryError" />
+
+  <bpmn:process id="orderSaga" name="Order Saga Orchestration Process" isExecutable="true">
+
+    <!-- Start Event -->
+    <bpmn:startEvent id="startOrder" name="Order Received" />
+
+    <!-- Reserve Inventory Task -->
+    <bpmn:serviceTask id="reserveInventory" name="Reserve Inventory"
+                      camunda:class="com.abcbank.streams.composer.saga.order.delegate.InventoryDelegate"
+                      camunda:failedJobRetryTimeCycle="R3/PT2M" />
+
+    <!-- Shipment Booked Task -->
+    <bpmn:serviceTask id="shipmentBooked" name="Shipment Booked"
+                      camunda:class="com.abcbank.streams.composer.saga.order.delegate.ShipmentDelegate"
+                      camunda:failedJobRetryTimeCycle="R3/PT2M" />
+
+    <!-- Send Confirmation Task -->
+    <bpmn:serviceTask id="sendConfirmation" name="Send Confirmation"
+                      camunda:class="com.abcbank.streams.composer.saga.order.delegate.NotificationDelegate"
+                      camunda:failedJobRetryTimeCycle="R3/PT2M" />
+
+    <!-- Compensation Subprocess -->
+    <bpmn:subProcess id="compensationFlow" name="Compensation Flow" triggeredByEvent="true">
+      <bpmn:startEvent id="compensationStart">
+        <bpmn:errorEventDefinition errorRef="InventoryError" />
+      </bpmn:startEvent>
+
+      <!-- Release Inventory -->
+      <bpmn:serviceTask id="releaseInventory" name="Release Inventory"
+                        camunda:class="com.abcbank.streams.composer.saga.order.delegate.compensation.ReleaseInventoryDelegate"
+                        camunda:failedJobRetryTimeCycle="R3/PT2M" />
+
+      <!-- Refund Payment -->
+      <bpmn:serviceTask id="refundPayment" name="Refund Payment"
+                        camunda:class="com.abcbank.streams.composer.saga.order.delegate.compensation.RefundPaymentDelegate"
+                        camunda:failedJobRetryTimeCycle="R3/PT2M" />
+
+      <!-- Cancel Shipment -->
+      <bpmn:serviceTask id="cancelShipment" name="Cancel Shipment"
+                        camunda:class="com.abcbank.streams.composer.saga.order.delegate.compensation.CancelShipmentDelegate"
+                        camunda:failedJobRetryTimeCycle="R3/PT2M" />
+
+      <!-- Cancel Notification -->
+      <bpmn:serviceTask id="cancelNotification" name="Cancel Notification"
+                        camunda:class="com.abcbank.streams.composer.saga.order.delegate.compensation.CancelNotificationDelegate"
+                        camunda:failedJobRetryTimeCycle="R3/PT2M" />
+
+      <!-- End Compensation -->
+      <bpmn:endEvent id="compensationEnd" name="Compensation Completed" />
+
+      <!-- Sequence Flows inside Compensation -->
+      <bpmn:sequenceFlow id="flow1" sourceRef="compensationStart" targetRef="releaseInventory" />
+      <bpmn:sequenceFlow id="flow2" sourceRef="releaseInventory" targetRef="refundPayment" />
+      <bpmn:sequenceFlow id="flow3" sourceRef="refundPayment" targetRef="cancelShipment" />
+      <bpmn:sequenceFlow id="flow4" sourceRef="cancelShipment" targetRef="cancelNotification" />
+      <bpmn:sequenceFlow id="flow5" sourceRef="cancelNotification" targetRef="compensationEnd" />
+    </bpmn:subProcess>
+
+    <!-- End Event for Success Path -->
+    <bpmn:endEvent id="endOrder" name="Order Completed" />
+
+    <!-- Sequence Flows for Main Process -->
+    <bpmn:sequenceFlow id="mainFlow1" sourceRef="startOrder" targetRef="reserveInventory" />
+    <bpmn:sequenceFlow id="mainFlow2" sourceRef="reserveInventory" targetRef="shipmentBooked" />
+    <bpmn:sequenceFlow id="mainFlow3" sourceRef="shipmentBooked" targetRef="sendConfirmation" />
+    <bpmn:sequenceFlow id="mainFlow4" sourceRef="sendConfirmation" targetRef="endOrder" />
+
+  </bpmn:process>
+</bpmn:definitions>

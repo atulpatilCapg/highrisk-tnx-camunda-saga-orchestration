@@ -1,0 +1,52 @@
+server:
+  port: 8086
+#spring:
+#  datasource:
+#    url: jdbc:h2:mem:testdb
+#    driverClassName: org.h2.Driver
+#    username: sa
+#    password: password
+#  jpa:
+#    database-platform: org.hibernate.dialect.H2Dialect
+#  h2:
+#    console:
+#      enabled: true
+#      path: /h2-console
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/camundadb
+    driverClassName: org.postgresql.Driver
+    username: postgres
+    password: postgres
+
+inventory-service:
+  url: http://localhost:8086/inventory-api
+payment-service:
+  url: http://localhost:8086/payment-api
+shipping-service:
+  url: http://localhost:8086/shipping-api
+notification-service:
+  url: http://localhost:8086/notification-api
+
+
+feign:
+  client:
+    config:
+      default:
+        connectTimeout: 5000
+        readTimeout: 5000
+      inventory-service:
+        loggerLevel: full
+
+logging:
+  level:
+    root: INFO
+#    org.camunda: DEBUG
+#    org.camunda.bpm.engine: DEBUG
+#    org.camunda.bpm.engine.impl.persistence.entity: DEBUG
+#    org.camunda.bpm.engine.impl.cmd: DEBUG
+#    org.camunda.bpm.engine.impl.interceptor: DEBUG
+#    org.camunda.bpm.engine.impl.jobexecutor: DEBUG
+#    org.camunda.bpm.engine.impl.bpmn.behavior: DEBUG
+#    org.camunda.bpm.engine.impl.bpmn.parser: DEBUG
+#    org.camunda.bpm.engine.impl.bpmn.helper: DEBUG
